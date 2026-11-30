@@ -586,6 +586,20 @@ function foldNameVariants(actor, variants) {
 }
 
 /**
+ * Movie actor's alt names enriched with the local NFO: the NFO's name (when
+ * it differs, e.g. the kanji one) and alt names join the movie's own aliases,
+ * so the Japanese name from the movie scraper isn't replaced away.
+ */
+function enrichedAltName(actor, actorData) {
+  const { dedupeAltNames } = require('../../scrapers/actors/schema');
+  return dedupeAltNames(actor.name, [
+    ...splitNameHints(actor.altName),
+    actorData.name,
+    ...splitNameHints(actorData.altName)
+  ]).join(', ');
+}
+
+/**
  * Split a raw altName-style string ("中條美華, Nakajo Mika") into trimmed candidates.
  */
 function splitNameHints(altNameHints) {
@@ -1076,7 +1090,7 @@ async function updateMovieActorData() {
           }
 
           // Update actor fields in movie JSON (only if not empty)
-          if (actorData.altName) actor.altName = actorData.altName;
+          actor.altName = enrichedAltName(actor, actorData);
           if (actorData.birthdate) actor.birthdate = actorData.birthdate;
           if (actorData.height) actor.height = actorData.height;
           if (actorData.bust) actor.bust = actorData.bust;
@@ -1304,7 +1318,7 @@ async function processSingleMovieActors(movieId, emitter = null) {
           }
 
         // Update actor fields in movie JSON (only if not empty)
-        if (actorData.altName) actor.altName = actorData.altName;
+        actor.altName = enrichedAltName(actor, actorData);
         if (actorData.birthdate) actor.birthdate = actorData.birthdate;
         if (actorData.height) actor.height = actorData.height;
         if (actorData.bust) actor.bust = actorData.bust;
@@ -1515,7 +1529,7 @@ async function processMultipleMoviesActors(movieIds, emitter = null) {
           }
 
           // Update actor fields in movie JSON (only if not empty)
-          if (actorData.altName) actor.altName = actorData.altName;
+          actor.altName = enrichedAltName(actor, actorData);
           if (actorData.birthdate) actor.birthdate = actorData.birthdate;
           if (actorData.height) actor.height = actorData.height;
           if (actorData.bust) actor.bust = actorData.bust;
@@ -1679,7 +1693,7 @@ async function enrichActorArray(actors, emitter = null) {
       const localData = await scrapeLocal(actor.name).catch(() => null);
       if (!localData || localData.error) continue;
 
-      if (localData.altName) actor.altName = localData.altName;
+      actor.altName = enrichedAltName(actor, localData);
       if (localData.birthdate) actor.birthdate = localData.birthdate;
       if (localData.height) actor.height = localData.height;
       if (localData.bust) actor.bust = localData.bust;
