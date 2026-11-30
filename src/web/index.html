@@ -68,7 +68,10 @@
     <div class="config-panel">
       <h3 data-i18n="sections.libraryPath">Library Path</h3>
       <div id="libraryPathsList"></div>
-      <button id="browseLibrary" type="button" class="add-library-path" data-i18n="buttons.addLibraryPath">📁 + Add folder</button>
+      <div class="library-path-actions">
+        <button id="browseLibrary" type="button" class="add-library-path" data-i18n="buttons.addLibraryPath">📁 + Add</button>
+        <button id="refreshLibrary" type="button" class="add-library-path" data-i18n="buttons.refreshLibrary">🔄 Refresh</button>
+      </div>
       <small data-i18n="messages.libraryPathHelp">Click the button to select the library folder</small>
       <p id="libraryStatus" style="margin-top: 10px; font-size: 12px; color: #666;">Loading...</p>
 

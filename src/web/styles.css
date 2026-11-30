@@ -213,8 +213,12 @@ body {
   gap: 8px;
   margin-bottom: 6px;
 }
+.config-panel .library-path-actions {
+  display: flex;
+  gap: 8px;
+}
 .config-panel .add-library-path {
-  width: 100%;
+  flex: 1;
   padding: 8px 12px;
   font-size: 12px;
 }

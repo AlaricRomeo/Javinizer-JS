@@ -1,5 +1,15 @@
 # Release Notes
 
+## v3.1.3 (2026-11-30)
+
+### ✨ New Features
+
+- **Refresh library** button next to "Add folder" (now shorter): re-reads the library folders to pick up movies added or removed outside Javinizer-JS, and the scrape list, staying on the current movie
+
+### 🐛 Fixes
+
+- Actors' Japanese names from JavLibrary/JavLibrary-fs were dropped from the movie when the actor's local record uses the Japanese name as its main name; the movie now keeps all the actor's names as aliases
+
 ## v3.1.2 (2026-11-30)
 
 ### 🐛 Fixes

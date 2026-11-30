@@ -270,25 +270,45 @@ async function saveLibraryPaths(newPaths) {
   renderLibraryPaths();
   showNotification(window.i18n ? window.i18n.t("messages.pathUpdated") : "✓ Library path aggiornato e salvato", "success");
 
-  // Stay on the item being shown if it's still in the library; by-id falls
-  // back to the first item when it isn't (e.g. its folder was removed)
   // (the server will reload the library automatically)
-  const keepId = currentMode === "scrape" ? currentItem?.fileId : currentItem?.folderId;
-  setTimeout(async () => {
-    if (currentMode === "scrape") {
-      await checkScrapeAvailability();
-      const loaded = await loadItem(keepId
-        ? `/item/scrape/by-id/${encodeURIComponent(keepId)}`
-        : "/item/scrape/current");
-      updateDeleteButtons(loaded);
-    } else {
-      await loadItem(keepId
-        ? `/item/by-id/${encodeURIComponent(keepId)}`
-        : "/item/current");
-    }
-  }, 500);
+  setTimeout(reloadAfterLibraryChange, 500);
   return true;
 }
+
+// Stay on the item being shown if it's still in the library; by-id falls
+// back to the first item when it isn't (e.g. its folder was removed)
+async function reloadAfterLibraryChange() {
+  const keepId = currentMode === "scrape" ? currentItem?.fileId : currentItem?.folderId;
+  if (currentMode === "scrape") {
+    await checkScrapeAvailability();
+    const loaded = await loadItem(keepId
+      ? `/item/scrape/by-id/${encodeURIComponent(keepId)}`
+      : "/item/scrape/current");
+    updateDeleteButtons(loaded);
+  } else {
+    await checkLibraryCount();
+    await loadItem(keepId
+      ? `/item/by-id/${encodeURIComponent(keepId)}`
+      : "/item/current");
+  }
+}
+
+document.getElementById("refreshLibrary").onclick = async (e) => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  try {
+    const res = await fetch("/item/refresh", { method: "POST" });
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error);
+    await reloadAfterLibraryChange();
+    showNotification(window.i18n.t("messages.libraryRefreshed"), "success");
+  } catch (err) {
+    console.error("Library refresh failed:", err);
+    showNotification(window.i18n.t("messages.libraryRefreshError"), "error");
+  } finally {
+    btn.disabled = false;
+  }
+};
 
 
 

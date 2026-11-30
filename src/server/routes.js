@@ -245,6 +245,25 @@ router.post("/reload", (req, res) => {
 });
 
 // ─────────────────────────────
+// POST /refresh
+// Re-read the library folders (picks up folders added/removed outside the
+// app) and the scrape list; the current item is restored from its saved position
+// ─────────────────────────────
+router.post("/refresh", (req, res) => {
+  try {
+    const filterIds = libraryReader.filterIds; // keep an active search filter
+    libraryReader.reset();
+    libraryReader.filterIds = filterIds;
+    libraryReader.loadLibrary();
+    scrapeReader.loadScrapeItems();
+    console.log('[Library] Library refreshed');
+    res.json({ ok: true, count: libraryReader.count(), status: libraryReader.getStatus() });
+  } catch (err) {
+    res.json(fail(err.message));
+  }
+});
+
+// ─────────────────────────────
 // GET /count
 // Returns the number of NFOs in the library
 // ─────────────────────────────
