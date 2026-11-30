@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { loadConfig } = require('../../../src/core/config');
+const { desktopEnv } = require('../../../src/core/serviceManager');
 
 let browser = null;
 let sessionPage = null; // Keep the same page/tab alive
@@ -179,7 +180,12 @@ async function launchDetachedChrome() {
     'about:blank'
   ];
 
-  const child = spawn(getExecutablePath(), args, { detached: true, stdio: 'ignore' });
+  // As a service there is no graphical session in the environment: borrow it
+  // from the user's systemd manager, or go headless when there is none at all
+  const env = desktopEnv();
+  if (process.platform === 'linux' && !env.DISPLAY && !env.WAYLAND_DISPLAY) args.unshift('--headless=new');
+
+  const child = spawn(getExecutablePath(), args, { detached: true, stdio: 'ignore', env });
   child.unref();
 
   const deadline = Date.now() + 30000;

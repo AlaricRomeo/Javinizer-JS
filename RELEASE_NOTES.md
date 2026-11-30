@@ -1,5 +1,11 @@
 # Release Notes
 
+## v3.1.2 (2026-11-30)
+
+### 🐛 Fixes
+
+- Linux, running as a service: the JavLibrary scraper failed with "Browser exited during launch (code 1)", because its browser had no graphical session. It now uses the desktop session like the video player; with no desktop session at all it starts headless
+
 ## v3.1.1 (2026-11-25)
 
 ### 🐛 Fixes
