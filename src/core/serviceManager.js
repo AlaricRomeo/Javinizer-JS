@@ -239,15 +239,39 @@ const DESKTOP_VARS = ["DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_SESSION_T
  */
 function desktopEnv() {
   const env = { ...process.env };
-  if (process.platform !== "linux" || env.DISPLAY || env.WAYLAND_DISPLAY) return env;
+  if (process.platform !== "linux") return env;
+  if (!env.DISPLAY && !env.WAYLAND_DISPLAY) {
+    try {
+      for (const line of run("systemctl", ["--user", "show-environment"]).split("\n")) {
+        const eq = line.indexOf("=");
+        const key = line.slice(0, eq);
+        if (eq > 0 && DESKTOP_VARS.includes(key) && !env[key]) env[key] = line.slice(eq + 1);
+      }
+    } catch (_) {}
+  }
+  // Not in the systemd manager on every desktop (e.g. KDE): without it
+  // xdg-open falls back to generic mode and picks the wrong app (Filelight
+  // instead of Dolphin for a folder). Take it from the graphical login session.
+  if (!env.XDG_CURRENT_DESKTOP) Object.assign(env, loginSessionDesktop());
+  return env;
+}
+
+/** XDG_CURRENT_DESKTOP/XDG_SESSION_TYPE of this user's graphical login session, from logind */
+function loginSessionDesktop() {
   try {
-    for (const line of run("systemctl", ["--user", "show-environment"]).split("\n")) {
-      const eq = line.indexOf("=");
-      const key = line.slice(0, eq);
-      if (eq > 0 && DESKTOP_VARS.includes(key) && !env[key]) env[key] = line.slice(eq + 1);
+    const user = require("os").userInfo().username;
+    for (const line of run("loginctl", ["list-sessions", "--no-legend"]).split("\n")) {
+      const [id, , name] = line.trim().split(/\s+/);
+      if (!id || name !== user) continue;
+      const props = Object.fromEntries(run("loginctl", ["show-session", id, "-p", "Desktop", "-p", "Type"])
+        .split("\n").map(l => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+      if (!props.Desktop) continue;
+      const out = { XDG_CURRENT_DESKTOP: props.Desktop };
+      if (props.Type === "wayland" || props.Type === "x11") out.XDG_SESSION_TYPE = props.Type;
+      return out;
     }
   } catch (_) {}
-  return env;
+  return {};
 }
 
 module.exports = { getStatus, install, uninstall, startService, handOverToService, isRunningAsService, desktopEnv };

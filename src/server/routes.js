@@ -3722,18 +3722,27 @@ router.post("/open-folder", async (req, res) => {
       return res.json({ ok: false, error: `Folder does not exist: ${resolvedPath}` });
     }
 
-    const { spawn } = require('child_process');
-    const command = process.platform === 'win32' ? 'explorer'
-      : process.platform === 'darwin' ? 'open'
-      : 'xdg-open';
+    const { spawn, execFile } = require('child_process');
+    const env = require('../core/serviceManager').desktopEnv();
+    const openWith = (command) => {
+      const child = spawn(command, [resolvedPath], { detached: true, stdio: 'ignore', env });
+      child.on('error', () => {});
+      child.unref();
+    };
 
-    const child = spawn(command, [resolvedPath], {
-      detached: true,
-      stdio: 'ignore',
-      env: require('../core/serviceManager').desktopEnv()
-    });
-    child.on('error', () => {});
-    child.unref();
+    if (process.platform === 'win32') openWith('explorer');
+    else if (process.platform === 'darwin') openWith('open');
+    else {
+      // Ask the desktop's file manager over D-Bus: it opens in the user's own
+      // session, so it also works from a service, whose environment lacks the
+      // desktop variables xdg-open relies on. xdg-open is the fallback.
+      const uri = require('url').pathToFileURL(resolvedPath).href;
+      execFile('dbus-send', ['--session', '--print-reply', '--dest=org.freedesktop.FileManager1',
+        '/org/freedesktop/FileManager1', 'org.freedesktop.FileManager1.ShowFolders',
+        `array:string:${uri}`, 'string:'], { env, timeout: 10000 }, (err) => {
+        if (err) openWith('xdg-open');
+      });
+    }
 
     res.json({ ok: true, message: 'Folder opened successfully' });
   } catch (err) {
