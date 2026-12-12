@@ -31,11 +31,11 @@ window.clearSearchFilter = async () => {
 // Exposed for navbar/grid "N movies" links (an actor's known movies, real
 // ids from actor_movies): same Next/Previous restriction as
 // applySearchFilter, but by an explicit id list instead of a text query.
-window.applyIdsFilter = async (ids) => {
+window.applyIdsFilter = async (ids, label = null) => {
   return await loadItem("/item/filter", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ids })
+    body: JSON.stringify({ ids, label })
   });
 };
 

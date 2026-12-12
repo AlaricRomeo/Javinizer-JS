@@ -20,6 +20,7 @@ class LibraryReader {
     this.positionPath = getLibraryPositionPath();
     this._cachedByPath = null; // Map of folder path -> cached item, used while (re)loading
     this.filterIds = null; // Set of item ids, or null when no filter is active
+    this.filterInfo = null; // What the filter came from ({q} or {ids, label}), so a new browser session can show it
     this._pendingRestoreId = null; // Item id to resume on, from a previous server run
     this._lastPersistedIndex = null; // Last currentIndex written to disk, to avoid redundant writes
   }
@@ -35,6 +36,7 @@ class LibraryReader {
     this.fullyLoaded = false;
     this._cachedByPath = null;
     this.filterIds = null;
+    this.filterInfo = null;
     this._pendingRestoreId = null;
     this._lastPersistedIndex = null;
   }
@@ -43,8 +45,9 @@ class LibraryReader {
    * Restrict next/previous navigation to the given set of item ids.
    * Moves the current item to the first match if it isn't already one.
    */
-  setFilter(ids) {
+  setFilter(ids, info = null) {
     this.filterIds = new Set(ids);
+    this.filterInfo = info;
     const filtered = this._filteredItems();
     if (filtered.length === 0) {
       this.currentIndex = -1;
@@ -61,6 +64,7 @@ class LibraryReader {
    */
   clearFilter() {
     this.filterIds = null;
+    this.filterInfo = null;
   }
 
   isFilterActive() {

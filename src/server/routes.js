@@ -251,9 +251,10 @@ router.post("/reload", (req, res) => {
 // ─────────────────────────────
 router.post("/refresh", (req, res) => {
   try {
-    const filterIds = libraryReader.filterIds; // keep an active search filter
+    const { filterIds, filterInfo } = libraryReader; // keep an active search filter
     libraryReader.reset();
     libraryReader.filterIds = filterIds;
+    libraryReader.filterInfo = filterInfo;
     libraryReader.loadLibrary();
     scrapeReader.loadScrapeItems();
     console.log('[Library] Library refreshed');
@@ -818,9 +819,11 @@ router.post("/library-search", async (req, res) => {
 router.post("/filter", async (req, res) => {
   try {
     let matchIds;
+    let info;
 
     if (Array.isArray(req.body.ids) && req.body.ids.length > 0) {
       matchIds = req.body.ids;
+      info = { ids: matchIds, label: typeof req.body.label === 'string' ? req.body.label : null };
     } else {
       const q = (req.body.q || '').trim();
       if (!q) return res.json(fail('Query required'));
@@ -828,15 +831,26 @@ router.post("/filter", async (req, res) => {
       const matches = await matchSearchIndex(q);
       if (matches.length === 0) return res.json({ ok: true, count: 0, item: null });
       matchIds = matches.map(m => m.id);
+      info = { q };
     }
 
-    libraryReader.setFilter(matchIds);
+    libraryReader.setFilter(matchIds, info);
     const current = libraryReader.getCurrent();
     const model = current ? await buildItem(current) : null;
     res.json({ ok: true, count: matchIds.length, item: model });
   } catch (err) {
     res.json(fail(err.message));
   }
+});
+
+// ─────────────────────────────
+// GET /filter
+// The active Next/Previous filter, if any — it lives server-side, so it
+// outlives the browser's sessionStorage (e.g. after closing the browser)
+// and the page needs this to show its badge again.
+// ─────────────────────────────
+router.get("/filter", (req, res) => {
+  res.json({ ok: true, filter: libraryReader.isFilterActive() ? libraryReader.filterInfo : null });
 });
 
 // ─────────────────────────────

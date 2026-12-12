@@ -373,7 +373,7 @@ function initNavbarSearch() {
   // (e.g. an actor's "N movies" link) — see applyActorMoviesFilter above.
   async function applyIdsAsFilter(ids, label, silent = false) {
     if (!window.applyIdsFilter) return;
-    const result = await window.applyIdsFilter(ids);
+    const result = await window.applyIdsFilter(ids, label);
     if (result && result.ok && result.count > 0) {
       showIdsFilterBadge(result.count, label);
       sessionStorage.setItem(IDS_FILTER_STORAGE_KEY, JSON.stringify({ ids, label: label || null }));
@@ -405,11 +405,23 @@ function initNavbarSearch() {
     } catch (_) { /* ignore malformed saved state */ }
   }
 
+  const savedFilterQuery = sessionStorage.getItem(SEARCH_FILTER_STORAGE_KEY);
   if (savedIds) {
     applyIdsAsFilter(savedIds.ids, savedIds.label, true);
+  } else if (savedFilterQuery) {
+    applyAsFilter(savedFilterQuery, true);
   } else {
-    const savedFilterQuery = sessionStorage.getItem(SEARCH_FILTER_STORAGE_KEY);
-    if (savedFilterQuery) applyAsFilter(savedFilterQuery, true);
+    // Nothing in sessionStorage (e.g. a new browser session), but the
+    // server-side filter may still be active: show its badge again.
+    fetch('/item/filter')
+      .then(res => res.json())
+      .then(data => {
+        const f = data && data.ok ? data.filter : null;
+        if (!f) return;
+        if (Array.isArray(f.ids) && f.ids.length > 0) applyIdsAsFilter(f.ids, f.label, true);
+        else if (f.q) applyAsFilter(f.q, true);
+      })
+      .catch(err => console.error('[Search] Failed to read active filter:', err));
   }
 
   disableUntilSearchIndexReady(input);
