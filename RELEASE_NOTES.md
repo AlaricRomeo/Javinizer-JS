@@ -1,5 +1,12 @@
 # Release Notes
 
+## v3.1.4 (2026-12-12)
+
+### 🐛 Fixes
+
+- The active filter badge next to the search box disappeared after closing and reopening the browser, although the filter was still applied to Next/Previous; it now shows again
+- Linux, running as a service: "Open folder" now opens the desktop's own file manager (e.g. Dolphin on KDE instead of Filelight)
+
 ## v3.1.3 (2026-11-30)
 
 ### ✨ New Features
