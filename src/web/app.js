@@ -2202,6 +2202,8 @@ async function initializeApp() {
 
   // Show/hide play button based on video player path
   updatePlayButtonVisibility();
+
+  resumeScrapingSession();
 }
 
 // ─────────────────────────────
@@ -2351,7 +2353,11 @@ function switchToCloseButton(btn, modal) {
   btn.style.backgroundColor = '#6c757d';
   btn.textContent = window.i18n ? window.i18n.t('buttons.close') : 'Close';
   btn.removeAttribute('data-i18n');
-  btn.onclick = () => { modal.style.display = 'none'; };
+  btn.onclick = () => {
+    modal.style.display = 'none';
+    // Seen: don't show this finished session again on the next page load
+    fetch('/item/scrape/session/ack', { method: 'POST' }).catch(() => {});
+  };
   console.log('[Modal] switchToCloseButton text after=', btn.textContent.trim());
 }
 
@@ -2685,6 +2691,83 @@ async function startScraping() {
     appendProgress(progressDiv, '❌ Error: ' + error.message, 'error');
     switchToCloseButton(cancelBtn, modal);
   }
+}
+
+/**
+ * Rebuild the scraping modal after the page was closed and reopened while a
+ * scraping session was running (or finished unseen): replay its log, then
+ * keep following it live and re-ask any prompt still waiting for an answer.
+ */
+async function resumeScrapingSession() {
+  let state;
+  try {
+    const res = await fetch('/item/scrape/session');
+    const data = await res.json();
+    state = data.ok ? data.session : null;
+  } catch (err) {
+    console.error('[Scraping] Failed to read scraping session:', err);
+    return;
+  }
+  if (!state || (!state.running && state.acknowledged)) return;
+
+  const modal = document.getElementById('scrapingModal');
+  const progressDiv = document.getElementById('scrapingProgress');
+  const cancelBtn = document.getElementById('scrapingCancel');
+  if (!modal || !progressDiv) return;
+
+  modal.style.display = 'block';
+  progressDiv.innerHTML = '';
+  const t = (key, fallback) => (window.i18n ? window.i18n.t(key) : fallback);
+  appendProgress(progressDiv, state.running
+    ? t('messages.scrapingResumed', 'Scraping still running — progress so far:')
+    : t('messages.scrapingFinishedWhileAway', 'Scraping finished while the page was closed:'), 'info');
+
+  for (const { event, data } of state.log) {
+    if (event === 'start' || event === 'progress') {
+      handleScrapingEvent(progressDiv, modal, event, data);
+    } else if (event === 'scraperWarning') {
+      appendProgress(progressDiv, '⚠️ ' + (window.i18n
+        ? window.i18n.t('messages.scraperNoData', { scraper: data.scraperName, code: data.code, reason: data.reason })
+        : `Scraper "${data.scraperName}" found no data for ${data.code} (${data.reason})`), 'warning');
+    } else if (event === 'complete') {
+      appendProgress(progressDiv, '✅ ' + data.message, 'success');
+    } else if (event === 'error') {
+      appendProgress(progressDiv, '❌ ' + data.message, 'error');
+    }
+  }
+
+  if (!state.running) {
+    switchToCloseButton(cancelBtn, modal);
+    return;
+  }
+
+  resetToCancelButton(cancelBtn, modal);
+  try {
+    if (!scrapingWebSocket || scrapingWebSocket.readyState !== WebSocket.OPEN) {
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      scrapingWebSocket = new WebSocket(`${protocol}//${window.location.host}`);
+      await new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('WebSocket connection timeout')), 5000);
+        scrapingWebSocket.onopen = () => { clearTimeout(timeout); resolve(); };
+        scrapingWebSocket.onerror = () => { clearTimeout(timeout); reject(new Error('WebSocket connection failed')); };
+      });
+    }
+    scrapingWebSocket.onmessage = (event) => {
+      try {
+        const { event: eventType, data } = JSON.parse(event.data);
+        handleScrapingEvent(progressDiv, modal, eventType, data);
+      } catch (error) {
+        console.error('[WebSocket] Error parsing message:', error);
+      }
+    };
+  } catch (error) {
+    appendProgress(progressDiv, '❌ Error: ' + error.message, 'error');
+    return;
+  }
+
+  // Questions asked while the page was closed, still waiting for an answer
+  if (state.pendingScraperError) handleScrapingEvent(progressDiv, modal, 'scraperError', state.pendingScraperError);
+  if (state.pendingPrompt) handleScrapingEvent(progressDiv, modal, 'prompt', state.pendingPrompt);
 }
 
 /**

@@ -10,6 +10,7 @@ const express = require("express");
 const path = require("path");
 const http = require("http");
 const WebSocket = require("ws");
+const scrapeSession = require("./scrapeSession");
 
 const itemRoutes = require("./routes");
 
@@ -273,15 +274,17 @@ app.use("/actors", (req, res) => {
 // ─────────────────────────────
 // API routes
 // ─────────────────────────────
-// Pass WebSocket server to routes for scraping
+// Pass WebSocket server to routes for scraping — the view also records the
+// scraping session, so a reopened browser can resume it (see scrapeSession.js)
+const wssView = scrapeSession.createWssView(wss);
 app.use("/item", (req, res, next) => {
-  req.wss = wss;
+  req.wss = wssView;
   next();
 }, itemRoutes);
 
 // Mount API routes (also need WebSocket for actor scraping)
 app.use("/api", (req, res, next) => {
-  req.wss = wss;
+  req.wss = wssView;
   next();
 }, itemRoutes);
 
@@ -300,21 +303,22 @@ wss.on('connection', (ws) => {
       console.log('[WebSocket] Received:', data);
 
       // Handle prompt responses
+      // The recorder also holds the callback: answers from a browser that
+      // connected after the prompt was sent (e.g. reopened) still get through.
+      // Taking it there too means the scraper is answered only once.
       if (data.type === 'promptResponse' && data.promptId) {
-        if (ws.pendingPrompts && ws.pendingPrompts[data.promptId]) {
-          // Call the callback with the user's response
-          ws.pendingPrompts[data.promptId](data.response);
-          delete ws.pendingPrompts[data.promptId];
-        }
+        const sessionCb = scrapeSession.takePromptCallback(data.promptId);
+        const cb = (ws.pendingPrompts && ws.pendingPrompts[data.promptId]) || sessionCb;
+        if (ws.pendingPrompts) delete ws.pendingPrompts[data.promptId];
+        if (cb) cb(data.response);
       }
 
-      // Handle scraper error responses
+      // Handle scraper error responses (true = continue, false = stop)
       if (data.type === 'scraperErrorResponse') {
-        if (ws.pendingScraperError) {
-          // Call the callback with the user's response (true = continue, false = stop)
-          ws.pendingScraperError(data.continue);
-          ws.pendingScraperError = null;
-        }
+        const sessionCb = scrapeSession.takeScraperErrorCallback();
+        const cb = ws.pendingScraperError || sessionCb;
+        ws.pendingScraperError = null;
+        if (cb) cb(data.continue);
       }
 
       // Handle legacy responses (for backwards compatibility)

@@ -17,6 +17,7 @@ const { saveNfoPatch } = require("../core/saveNfo");
 const { compileSearchQuery } = require("../core/searchQuery");
 const { cleanupTempDirectory } = require("../core/utils");
 const updateManager = require("../core/updateManager");
+const scrapeSession = require("./scrapeSession");
 
 // getScrapePath() is now imported from config.js and always returns data/scrape
 
@@ -2011,6 +2012,21 @@ router.post("/scrape/save", async (req, res) => {
   } catch (err) {
     res.json(fail(err.message));
   }
+});
+
+// ─────────────────────────────
+// GET /item/scrape/session
+// The running (or last, not yet acknowledged) scraping session: lets a
+// reopened browser rebuild the progress modal. See scrapeSession.js.
+// ─────────────────────────────
+router.get("/scrape/session", (req, res) => {
+  res.json({ ok: true, session: scrapeSession.getState() });
+});
+
+// POST /item/scrape/session/ack — the user closed the finished session's modal
+router.post("/scrape/session/ack", (req, res) => {
+  scrapeSession.acknowledge();
+  res.json({ ok: true });
 });
 
 // ─────────────────────────────
