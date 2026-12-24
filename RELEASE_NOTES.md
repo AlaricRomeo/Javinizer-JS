@@ -1,5 +1,17 @@
 # Release Notes
 
+## v3.2.0 (2026-12-24)
+
+### ✨ New Features
+
+- **r18dev-fs** scraper: R18.dev through FlareSolverr, no browser window and no user interaction (needs FlareSolverr, like the other `-fs` scrapers)
+- Closing and reopening the browser while scraping no longer loses the progress: the scraping window comes back with the log so far, and a question still waiting for an answer (e.g. the Cloudflare prompt or a scraper error) can be answered from the reopened page
+
+### 🐛 Fixes
+
+- R18.dev scraper failed on every movie with "Waiting for selector '#lookup' failed" (#13): r18.dev now sits behind a Cloudflare check that the hidden browser could not pass. The **r18dev** scraper now works like JavLibrary: it opens a real browser window (minimized) that usually passes the check on its own; otherwise solve it in that window. The window is reused by the next scrapes. On a machine with no graphical session at all use **r18dev-fs**
+- JavLibrary: the Cloudflare prompt no longer appears when the check passes on its own within a few seconds
+
 ## v3.1.4 (2026-12-12)
 
 ### 🐛 Fixes
