@@ -29,11 +29,24 @@ async function main() {
       console.log(JSON.stringify([results], null, 2));
     }
 
+    // Set a timeout to force exit if process doesn't exit normally
+    // This handles cases where browser cleanup hangs
+    // unref: don't keep the process alive just for this timer
+    setTimeout(() => {
+      console.error('[Run] Force exit: Process cleanup took too long');
+      process.exit(0);
+    }, 15000).unref();
+
   } catch (error) {
     console.error(`[Error] ${error.message}`);
     // On error, output minimal JSON array
     console.log(JSON.stringify(codes.map(code => ({ code })), null, 2));
-    process.exit(1);
+
+    // Force exit after error
+    process.exitCode = 1;
+    setTimeout(() => {
+      process.exit(1);
+    }, 15000).unref();
   }
 }
 

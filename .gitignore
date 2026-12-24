@@ -43,10 +43,12 @@ temp/
 *.tmp
 todo.md
 
-# Javlibrary scraper browser data and cache
+# Javlibrary / r18dev scraper browser data and cache
 scrapers/movies/javlibrary/browser-data/
 scrapers/movies/javlibrary/cookies.json
 scrapers/movies/javlibrary/browser-state.json
+scrapers/movies/r18dev/browser-data/
+scrapers/movies/r18dev/browser-state.json
 
 # Build artifacts (se in futuro aggiungi build step)
 dist/

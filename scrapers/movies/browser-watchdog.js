@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * Detached watchdog for the shared javlibrary browser (see browser.js).
+ * Detached watchdog for a shared scraper browser (see cfBrowser.js).
  * Usage: node browser-watchdog.js <chromePid> <stateFile> <idleMs>
  *
  * Kills Chrome once it has been unused for idleMs and no scrape process is

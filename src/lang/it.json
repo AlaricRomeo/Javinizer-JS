@@ -190,11 +190,14 @@
     "scraperError": "Errore Scraper",
     "scrapingStopped": "⏸️ Scraping fermato dall'utente",
     "userConfirmed": "✅ Confermato - continuo...",
+    "scrapingResumed": "Scraping ancora in corso — avanzamento finora:",
+    "scrapingFinishedWhileAway": "Lo scraping è terminato mentre la pagina era chiusa:",
     "promptAutoContinue": "✅ Pagina JavLibrary rilevata - continuo automaticamente...",
     "userCanceled": "⚠️ Annullato dall'utente",
     "scraperFailed": "❌ Scraper \"{name}\" fallito: {message}",
     "actionRequired": "Azione Richiesta",
     "javlibraryCloudflare": "1. Apri la finestra del browser che è apparsa (controlla la barra delle applicazioni se minimizzata)\n2. Supera la verifica di Cloudflare e accetta l'accordo per adulti\n3. Minimizza la finestra (NON chiuderla)\n4. Clicca Continua qui sotto (o attendi: si prosegue da solo appena la home di JavLibrary è visibile)",
+    "r18devCloudflare": "1. Apri la finestra del browser che è apparsa (controlla la barra delle applicazioni se minimizzata)\n2. Supera la verifica di Cloudflare\n3. Minimizza la finestra (NON chiuderla)\n4. Clicca Continua qui sotto (o attendi: si prosegue da solo appena la pagina di R18.dev è visibile)",
     "confirmRescrape": "Fare il rescrape di  \"{movieId}\" con {scraper}?\n\nI campi trovati verranno sostituiti.\nI campi non trovati verranno lasciati come erano.",
     "confirmEditRescrape": "Fare il rescrape di \"{movieId}\" con {scraper}?\n\nI dati estratti verranno caricati nel modulo.\nPotrai rivedere prima di salvare.",
     "editRescrapeLoaded": "✓ Dati estratti caricati. Rivedi e salva per applicare.",
@@ -366,7 +369,8 @@
       "manualInteraction": {
         "title": "Scrapers con Interazione Manuale",
         "description": "Alcuni scrapers richiedono l'interazione manuale dell'utente per superare misure di sicurezza:",
-        "javlibrary": "Richiede di superare la verifica di Cloudflare e accettare l'accordo per adulti nella finestra del browser che si apre. Non chiudere la finestra del browser."
+        "javlibrary": "Richiede di superare la verifica di Cloudflare e accettare l'accordo per adulti nella finestra del browser che si apre. Non chiudere la finestra del browser.",
+        "r18dev": "Apre una finestra del browser per la verifica di Cloudflare: di solito passa da sola, altrimenti superala in quella finestra. Non chiudere la finestra del browser."
       },
       "flaresolverr": {
         "title": "Scrapers che Richiedono FlareSolverr",

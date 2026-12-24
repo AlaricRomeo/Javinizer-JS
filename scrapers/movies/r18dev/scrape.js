@@ -3,9 +3,22 @@
  * Converts r18.dev JSON format to standard movie format
  */
 
-const { searchCode, fetchJson, closeBrowser } = require('./browser');
 const { createEmptyMovie, removeEmptyFields } = require('../schema');
 const { splitParenAliases } = require('../../actors/schema');
+
+/**
+ * Body text of an r18.dev JSON page as an object, null for its 404 page
+ * @param {string} text - Page body text
+ * @returns {object|null}
+ */
+function parseJsonPage(text) {
+  try {
+    return JSON.parse(text);
+  } catch (_) {
+    if (/not found/i.test(text)) return null;
+    throw new Error('Unexpected r18.dev response (not JSON)');
+  }
+}
 
 /**
  * Convert low-res cover URL (ps.jpg) to hi-res (pl.jpg) if available
@@ -204,42 +217,33 @@ function convertToStandardFormat(data, code) {
 
 /**
  * Scrape metadata for a single code
+ * @param {object} backend - { searchCode, fetchJson } (browser or FlareSolverr)
  * @param {string} code - Movie code
  * @returns {Promise<object>} Standard format movie object
  */
-async function scrapeSingle(code) {
+async function scrapeSingle(backend, code) {
   console.error(`[R18Dev Scrape] Starting scrape for: ${code}`);
 
-  // Search for the code to get content ID
-  const contentId = await searchCode(code);
+  // Look the code up to get the content ID: null means not on r18.dev
+  const contentId = await backend.searchCode(code);
   if (!contentId) return { code };
 
-  // Fetch the JSON data
-  const data = await fetchJson(contentId);
-
-  // Convert to standard format
-  const movie = convertToStandardFormat(data, code);
+  const movie = convertToStandardFormat(await backend.fetchJson(contentId), code);
 
   console.error('[R18Dev Scrape] Scrape completed successfully');
   return movie;
-
-  // Note: Errors are propagated up to caller
-  // - If scraper fails (network, parsing, etc.), it throws an exception
-  // - If scraper works but finds nothing, it returns { code } (via removeEmptyFields)
+  // Errors propagate to the caller: a failure throws, "not found" returns { code }
 }
 
 /**
  * Scrape metadata for multiple codes
+ * @param {object} backend - { searchCode, fetchJson, start, finish }
  * @param {string[]} codes - Array of movie codes (max 100)
- * @returns {Promise<object[]>} Array of R18dev JSON objects
+ * @returns {Promise<object[]>} Array of standard format movie objects
  */
-async function scrape(codes) {
-  // Ensure codes is an array
-  if (!Array.isArray(codes)) {
-    codes = [codes];
-  }
+async function scrapeWith(backend, codes) {
+  if (!Array.isArray(codes)) codes = [codes];
 
-  // Limit to 100 codes
   if (codes.length > 100) {
     console.error(`[R18Dev Scrape] Warning: Limiting to first 100 codes (provided: ${codes.length})`);
     codes = codes.slice(0, 100);
@@ -250,44 +254,56 @@ async function scrape(codes) {
   const results = [];
 
   try {
-    // Scrape all codes
+    await backend.start();
+
     for (let i = 0; i < codes.length; i++) {
       const code = codes[i];
       console.error(`[R18Dev Scrape] Processing ${i + 1}/${codes.length}: ${code}`);
 
       try {
-        const result = await scrapeSingle(code);
-        results.push(result);
+        results.push(await scrapeSingle(backend, code));
       } catch (error) {
-        if (error.code === 'SESSION_LIMIT') {
-          console.error('[R18Dev Scrape] Session limit reached. Please restart to continue.');
-          // Add remaining codes as failed (scraper error)
+        // Batch-level stops: mark the remaining codes as failed
+        if (error.code === 'SESSION_LIMIT' || error.code === 'RATE_LIMITED') {
+          console.error(`[R18Dev Scrape] ${error.message}, stopping the batch. Try again later.`);
           for (let j = i; j < codes.length; j++) {
-            results.push({ code: codes[j], error: 'SESSION_LIMIT' });
+            results.push({ code: codes[j], error: error.message });
           }
           break;
         }
-        // For other errors, log and mark as failed (scraper error, not "not found")
+        // Scraper error, not "not found"
         console.error(`[R18Dev Scrape] Error scraping ${code}: ${error.message}`);
         results.push({ code, error: error.message });
       }
-
-      // Pause before the next movie: a batch at full speed gets the site
-      // to rate-limit us.
-      if (i < codes.length - 1) {
-        await new Promise(resolve => setTimeout(resolve, 3000));
-      }
+      // No pause here: the backend spaces out every single page load
     }
 
     console.error(`[R18Dev Scrape] Batch scrape completed: ${results.length} results`);
     return results;
 
   } finally {
-    await closeBrowser();
+    await backend.finish();
   }
+}
+
+/**
+ * Scrape with the shared real browser (user solves Cloudflare if needed)
+ * @param {string[]} codes - Array of movie codes (max 100)
+ */
+function scrape(codes) {
+  const browser = require('./browser');
+  return scrapeWith({
+    searchCode: browser.searchCode,
+    fetchJson: browser.fetchJson,
+    start: browser.initSession,
+    // Leave the browser open (already past Cloudflare) for the next scrape
+    finish: browser.releaseBrowser
+  }, codes);
 }
 
 module.exports = {
   scrape,
-  scrapeSingle
+  scrapeWith,
+  parseJsonPage,
+  convertToStandardFormat
 };
