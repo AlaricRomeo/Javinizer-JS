@@ -238,16 +238,11 @@ async function scrapeSingle(backend, code) {
 /**
  * Scrape metadata for multiple codes
  * @param {object} backend - { searchCode, fetchJson, start, finish }
- * @param {string[]} codes - Array of movie codes (max 100)
+ * @param {string[]} codes - Array of movie codes
  * @returns {Promise<object[]>} Array of standard format movie objects
  */
 async function scrapeWith(backend, codes) {
   if (!Array.isArray(codes)) codes = [codes];
-
-  if (codes.length > 100) {
-    console.error(`[R18Dev Scrape] Warning: Limiting to first 100 codes (provided: ${codes.length})`);
-    codes = codes.slice(0, 100);
-  }
 
   console.error(`[R18Dev Scrape] Starting batch scrape for ${codes.length} code(s)`);
 
@@ -263,8 +258,8 @@ async function scrapeWith(backend, codes) {
       try {
         results.push(await scrapeSingle(backend, code));
       } catch (error) {
-        // Batch-level stops: mark the remaining codes as failed
-        if (error.code === 'SESSION_LIMIT' || error.code === 'RATE_LIMITED') {
+        // Batch-level stop: mark the remaining codes as failed
+        if (error.code === 'RATE_LIMITED') {
           console.error(`[R18Dev Scrape] ${error.message}, stopping the batch. Try again later.`);
           for (let j = i; j < codes.length; j++) {
             results.push({ code: codes[j], error: error.message });
@@ -288,7 +283,7 @@ async function scrapeWith(backend, codes) {
 
 /**
  * Scrape with the shared real browser (user solves Cloudflare if needed)
- * @param {string[]} codes - Array of movie codes (max 100)
+ * @param {string[]} codes - Array of movie codes
  */
 function scrape(codes) {
   const browser = require('./browser');

@@ -20,7 +20,6 @@ const { desktopEnv } = require('../../src/core/serviceManager');
 const WATCHDOG_SCRIPT = path.join(__dirname, 'browser-watchdog.js');
 const CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000; // 6 hours
 const IDLE_MS = 10 * 60 * 1000; // Close the shared browser after 10 min unused
-const MAX_OPS = 80; // Max page loads per session
 // Minimum gap between two page loads (+ random jitter), across processes:
 // bursts get us Cloudflare 1015.
 const MIN_GAP_MS = 3000;
@@ -91,7 +90,6 @@ function createCfBrowser({ dir, tag, siteName, homeUrl, promptKey, siteBlocker }
 
   let browser = null;
   let sessionPage = null; // Keep the same page/tab alive
-  let ops = 0; // Session usage counter
 
   function cleanStaleLocks() {
     if (!fs.existsSync(USER_DATA_DIR)) return;
@@ -269,7 +267,6 @@ function createCfBrowser({ dir, tag, siteName, homeUrl, promptKey, siteBlocker }
       console.error('[Browser] Browser disconnected unexpectedly');
       browser = null;
       sessionPage = null;
-      ops = 0;
     });
 
     console.error('[Browser] Browser ready with persistent session');
@@ -413,12 +410,6 @@ function createCfBrowser({ dir, tag, siteName, homeUrl, promptKey, siteBlocker }
       await initSession();
     }
 
-    if (ops >= MAX_OPS) {
-      const e = new Error('Session limit reached');
-      e.code = 'SESSION_LIMIT';
-      throw e;
-    }
-
     try {
       await throttle();
       console.error(`[${tag}] Fetching ${url}...`);
@@ -449,7 +440,6 @@ function createCfBrowser({ dir, tag, siteName, homeUrl, promptKey, siteBlocker }
       const content = text
         ? await sessionPage.evaluate(() => document.body ? document.body.innerText : '')
         : await sessionPage.content();
-      ops++;
       writeState({ lastUsed: Date.now() });
 
       console.error(`[${tag}] Page fetched successfully`);
@@ -468,7 +458,6 @@ function createCfBrowser({ dir, tag, siteName, homeUrl, promptKey, siteBlocker }
         try {
           browser = null;
           sessionPage = null;
-          ops = 0;
 
           await initSession();
           console.error(`[${tag}] Recovery successful, retrying fetch...`);
@@ -500,7 +489,6 @@ function createCfBrowser({ dir, tag, siteName, homeUrl, promptKey, siteBlocker }
     } finally {
       browser = null;
       sessionPage = null;
-      ops = 0;
     }
   }
 
@@ -515,7 +503,6 @@ function createCfBrowser({ dir, tag, siteName, homeUrl, promptKey, siteBlocker }
     removeState();
     browser = null;
     sessionPage = null;
-    ops = 0;
   }
 
   return { initSession, fetchPage, releaseBrowser, closeBrowser };

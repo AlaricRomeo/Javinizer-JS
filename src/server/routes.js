@@ -2188,7 +2188,7 @@ router.post("/scrape/start", async (req, res) => {
 
     // Execute scraping (don't await, let it run in background)
     scrapeAll(codesToScrape, emitter)
-      .then(() => {
+      .then((results) => {
         console.error('[Routes] Video scraping completed successfully');
 
         // Video scraping done - increment counter
@@ -2214,7 +2214,7 @@ router.post("/scrape/start", async (req, res) => {
             // Start actor processing for scraped movies only
             const { processMultipleMoviesActors } = require('../core/actorScraperManager');
 
-            processMultipleMoviesActors(codesToScrape, emitter)
+            processMultipleMoviesActors(results.map(r => r.id), emitter)
               .then((summary) => {
                 console.error('[Routes] Actor scraping completed successfully');
 

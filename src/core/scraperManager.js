@@ -23,6 +23,10 @@ const { applyGenreRules } = require('./genreFilter');
 // scrape" instead of a single named scraper.
 const MULTI_SCRAPER_VALUE = '__all__';
 
+// Max movies per scraping session, to keep the software for amateur use.
+// The remaining ones are left for the next session.
+const MAX_CODES_PER_SESSION = 60;
+
 // ─────────────────────────────
 // Configuration Loading
 // ─────────────────────────────
@@ -704,11 +708,12 @@ function saveToFile(code, data, sources, libraryPaths) {
 /**
  * Main scraping function
  *
- * @param {string[]} codes - Array of DVD codes to scrape
+ * @param {string[]} allCodes - DVD codes to scrape: only the first MAX_CODES_PER_SESSION are taken
  * @param {EventEmitter} emitter - Event emitter for progress updates (optional)
  * @returns {Promise<object[]>} - Array of merged results
  */
-async function scrapeAll(codes, emitter = null) {
+async function scrapeAll(allCodes, emitter = null) {
+  const codes = allCodes.slice(0, MAX_CODES_PER_SESSION);
   const config = loadConfig();
 
   // Get list of enabled scrapers (new structure: config.scrapers.video)
@@ -729,6 +734,12 @@ async function scrapeAll(codes, emitter = null) {
     scrapers: enabledScrapers,
     codes
   });
+
+  if (allCodes.length > codes.length) {
+    const limitMessage = `Session limit: scraping the first ${codes.length} of ${allCodes.length} movies, run it again for the others`;
+    console.error(`[ScraperManager] ${limitMessage}`);
+    if (emitter) emitter.emit('progress', { message: limitMessage });
+  }
 
   // Execute all enabled scrapers sequentially
   const scraperOutputs = [];
@@ -778,15 +789,16 @@ async function scrapeAll(codes, emitter = null) {
     const scraperResults = resultsByCode[code] || [];
     const merged = mergeResults(code, scraperResults, config);
 
-    if (merged.genres && config.genreRules) {
-      merged.genres = applyGenreRules(merged.genres, config.genreRules);
-    }
-
     // Only save if we have valid data (not just code/id fields)
     // Check for meaningful data beyond just id/code
+    // Must run before the genre rules: "+Genre" ones would make an empty movie look valid
     const hasValidData = merged.title || merged.studio || merged.releaseDate ||
                          (merged.actor && merged.actor.length > 0) ||
                          (merged.genres && merged.genres.length > 0);
+
+    if (merged.genres && config.genreRules) {
+      merged.genres = applyGenreRules(merged.genres, config.genreRules);
+    }
 
     if (hasValidData) {
       // Collect which scrapers provided data for this code

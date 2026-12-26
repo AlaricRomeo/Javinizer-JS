@@ -66,8 +66,8 @@ async function scrapeSingle(code) {
     return result;
 
   } catch (error) {
-    // Batch-level stops: the caller marks the remaining codes as failed
-    if (error.code === 'RATE_LIMITED' || error.code === 'SESSION_LIMIT') throw error;
+    // Batch-level stop: the caller marks the remaining codes as failed
+    if (error.code === 'RATE_LIMITED') throw error;
     console.error(`[JavLibrary Scrape] Failed: ${error.message}`);
     // On failure, return minimal object with just code
     return { code };
@@ -76,19 +76,13 @@ async function scrapeSingle(code) {
 
 /**
  * Scrape metadata for multiple codes
- * @param {string[]} codes - Array of movie codes (max 100)
+ * @param {string[]} codes - Array of movie codes
  * @returns {Promise<object[]>} Array of partial canonical objects
  */
 async function scrape(codes) {
   // Ensure codes is an array
   if (!Array.isArray(codes)) {
     codes = [codes];
-  }
-
-  // Limit to 100 codes
-  if (codes.length > 100) {
-    console.error(`[JavLibrary Scrape] Warning: Limiting to first 100 codes (provided: ${codes.length})`);
-    codes = codes.slice(0, 100);
   }
 
   console.error(`[JavLibrary Scrape] Starting batch scrape for ${codes.length} code(s)`);
@@ -112,14 +106,6 @@ async function scrape(codes) {
         const result = await scrapeSingle(code);
         results.push(result);
       } catch (error) {
-        if (error.code === 'SESSION_LIMIT') {
-          console.error('[JavLibrary Scrape] Session limit reached. Please restart to continue.');
-          // Add remaining codes as failed
-          for (let j = i; j < codes.length; j++) {
-            results.push({ code: codes[j], error: 'Session limit reached' });
-          }
-          break;
-        }
         if (error.code === 'RATE_LIMITED') {
           console.error('[JavLibrary Scrape] Rate limited by the site, stopping the batch. Try again later.');
           for (let j = i; j < codes.length; j++) {

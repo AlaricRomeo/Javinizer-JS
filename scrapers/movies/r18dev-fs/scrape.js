@@ -39,7 +39,7 @@ async function fetchJson(contentId) {
 }
 
 /**
- * @param {string[]} codes - Array of movie codes (max 100)
+ * @param {string[]} codes - Array of movie codes
  * @returns {Promise<object[]>} Array of standard format movie objects
  */
 function scrape(codes) {

@@ -75,19 +75,13 @@ async function scrapeSingle(code) {
 
 /**
  * Scrape metadata for multiple codes
- * @param {string[]} codes - Array of movie codes (max 100)
+ * @param {string[]} codes - Array of movie codes
  * @returns {Promise<object[]>} Array of partial canonical objects
  */
 async function scrape(codes) {
   // Ensure codes is an array
   if (!Array.isArray(codes)) {
     codes = [codes];
-  }
-
-  // Limit to 100 codes
-  if (codes.length > 100) {
-    console.error(`[JavLibrary-FS Scrape] Warning: Limiting to first 100 codes (provided: ${codes.length})`);
-    codes = codes.slice(0, 100);
   }
 
   console.error(`[JavLibrary-FS Scrape] Starting batch scrape for ${codes.length} code(s)`);
