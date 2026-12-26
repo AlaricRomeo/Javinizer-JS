@@ -1,5 +1,16 @@
 # Release Notes
 
+## v3.2.1 (2026-12-26)
+
+### 🐛 Fixes
+
+- Scraping many movies at once with JavLibrary or R18.dev lost the last ones (after about 40 movies), although they were found when scraped one by one
+- Movies with no data found were still added to the scrape list as empty entries when a "+Genre" rule was set, so the next scrape skipped them. Empty entries left by previous versions must be scraped again one by one, or deleted from `data/scrape`
+
+### 🔧 Changes
+
+- A scraping session now takes at most 60 movies, with any scraper: with more files, the first 60 not yet scraped are processed and the others are left for the next session
+
 ## v3.2.0 (2026-12-24)
 
 ### ✨ New Features
